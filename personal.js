@@ -68,6 +68,7 @@
     if (!p.speechRate) p.speechRate = 0.95;
     if (!p.voiceGender) p.voiceGender = 'female';
     if (typeof p.voiceName !== 'string') p.voiceName = '';
+    if (typeof p.studioAudio !== 'boolean') p.studioAudio = true;
     if (!p.startDate) p.startDate = todayISO();
     p.stats ??= { reflexDone: 0, ctxDone: 0, b1Done: 0, trapsFixed: 0 };
     return p;
