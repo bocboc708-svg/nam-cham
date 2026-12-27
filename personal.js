@@ -19,6 +19,7 @@
   ];
 
   const WEAKS = [
+    { id: 'tenses', label: 'Hay chia nhầm thì trong câu & quên động từ bất quy tắc', short: 'Chia thì B1', icon: 'alarm-clock', action: 'tense', mins: 4 },
     { id: 'reflex', label: 'Phản xạ nói chậm, hay dịch từng chữ Việt → Anh', short: 'Phản xạ nói', icon: 'high-voltage', action: 'reflex', mins: 4 },
     { id: 'vocab_use', label: 'Học từ nhanh quên, chưa biết ghép vào câu thực tế', short: 'Ghép từ vào câu', icon: 'puzzle-piece', action: 'ctxdrill', mins: 4 },
     { id: 'grammar_b1', label: 'Ngữ pháp & viết câu lủng củng, khó lên chuẩn B1', short: 'Nâng cấp câu B1', icon: 'wrench', action: 'b1boost', mins: 5 },
@@ -60,7 +61,11 @@
     const p = profile.pers;
     if (typeof p.name !== 'string') p.name = '';
     if (!Array.isArray(p.tracks) || !p.tracks.length) p.tracks = ['design', 'life'];
-    if (!Array.isArray(p.focusWeak) || !p.focusWeak.length) p.focusWeak = ['reflex', 'vocab_use', 'grammar_b1'];
+    if (!Array.isArray(p.focusWeak) || !p.focusWeak.length) p.focusWeak = ['tenses', 'reflex', 'vocab_use', 'grammar_b1'];
+    if (!p._tenseAdded) {
+      p._tenseAdded = 1;
+      if (!p.focusWeak.includes('tenses')) p.focusWeak.unshift('tenses');
+    }
     if (!p.dailyMins) p.dailyMins = 20;
     if (!p.targetDays) p.targetDays = 90;
     if (!p.targetGoal) p.targetGoal = 'b1_ielts';
@@ -70,7 +75,7 @@
     if (typeof p.voiceName !== 'string') p.voiceName = '';
     if (typeof p.studioAudio !== 'boolean') p.studioAudio = true;
     if (!p.startDate) p.startDate = todayISO();
-    p.stats ??= { reflexDone: 0, ctxDone: 0, b1Done: 0, trapsFixed: 0 };
+    p.stats ??= { reflexDone: 0, ctxDone: 0, b1Done: 0, tenseDone: 0, trapsFixed: 0 };
     return p;
   };
 
@@ -603,6 +608,14 @@
     const daySeed = new Date().getDate();
 
     const weakBuilders = {
+      tenses: () => ({
+        icon: 'alarm-clock',
+        title: 'Luyện chia thì 4 phút: Bắt từ khoá & xoay trục thời gian',
+        mins: 4,
+        reason: '⏱️ Kèm sát điểm yếu: Chia thì chuẩn không cần tra bảng',
+        action: 'tense',
+        done: !!today.tense
+      }),
       reflex: () => ({
         icon: 'high-voltage',
         title: 'Tập phản xạ 4 phút: Nghĩ bằng tiếng Anh',
@@ -748,6 +761,251 @@
     return { primary, secondary, list: ranked.slice(0, 14), isHQ };
   };
 
+  // ---- 9. Phòng luyện Chia Thì B1: Bản đồ 6 thì cốt lõi + 20 bài thực chiến + 24 động từ BQT
+  const TENSE_GUIDE = [
+    {
+      id: 'pres_sim',
+      name: '1. Hiện tại đơn (Present Simple)',
+      color: '#ffd33d',
+      when: 'Thói quen lặp đi lặp lại, lịch trình cố định, sự thật chung.',
+      formula: 'I/You/We/They + V0  ·  He/She/It + V-s/es  ·  don’t / doesn’t + V0',
+      signals: ['every day', 'usually', 'always', 'often', 'on Mondays'],
+      ex: 'She usually checks the layout before she sends it to the client.',
+      exvi: 'Cô ấy thường kiểm tra bố cục trước khi gửi cho khách hàng.',
+      trap: 'Quên thêm -s/-es với He/She/It (❌ She work here → ✅ She works here) hoặc thêm -s sau doesn’t (❌ doesn’t works → ✅ doesn’t work).'
+    },
+    {
+      id: 'pres_cont',
+      name: '2. Hiện tại tiếp diễn (Present Continuous)',
+      color: '#a3b2ff',
+      when: 'Việc ĐANG diễn ra ngay lúc nói, hoặc tạm thời diễn ra trong tuần/tháng này.',
+      formula: 'am / is / are + V-ing',
+      signals: ['now', 'right now', 'at the moment', 'currently', 'this week'],
+      ex: 'I am working on a new brand concept this week.',
+      exvi: 'Tuần này mình đang làm một ý tưởng thương hiệu mới.',
+      trap: 'Quên to be (❌ I working now → ✅ I am working now) hoặc dùng V-ing với động từ trạng thái như know, want, like (❌ I am knowing → ✅ I know).'
+    },
+    {
+      id: 'past_sim',
+      name: '3. Quá khứ đơn (Past Simple)',
+      color: '#ff9478',
+      when: 'Việc đã xảy ra và KẾT THÚC HẲN tại một mốc thời gian rõ ràng trong quá khứ.',
+      formula: 'S + V2 / V-ed  ·  didn’t + V0  ·  Did + S + V0?',
+      signals: ['yesterday', 'last week', 'last night', 'two days ago', 'in 2023'],
+      ex: 'We finished the campaign yesterday and sent the final files.',
+      exvi: 'Chúng tôi đã hoàn thành chiến dịch hôm qua và gửi file cuối cùng.',
+      trap: 'Chia quá khứ 2 lần sau didn’t/Did (❌ didn’t went → ✅ didn’t go) hoặc dùng sai Hiện tại hoàn thành khi đã có mốc quá khứ rõ (❌ have visited last year → ✅ visited last year).'
+    },
+    {
+      id: 'past_cont',
+      name: '4. Quá khứ tiếp diễn (Past Continuous)',
+      color: '#ffaad6',
+      when: 'Việc ĐANG diễn ra tại một thời điểm quá khứ, thường có việc ngắn khác (Quá khứ đơn) xen vào.',
+      formula: 'was / were + V-ing  (thường đi với: while ... was/were V-ing, ... V2)',
+      signals: ['while', 'at 8 PM yesterday', 'when (xen vào)'],
+      ex: 'I was editing the poster when the client called me.',
+      exvi: 'Tôi đang chỉnh poster thì khách hàng gọi tới.',
+      trap: 'Nhớ cặp đôi vàng: hành động dài đang xảy ra dùng was/were + V-ing, hành động ngắn bất ngờ cắt ngang dùng V2 (called).'
+    },
+    {
+      id: 'pres_perf',
+      name: '5. Hiện tại hoàn thành (Present Perfect)',
+      color: '#6edcb2',
+      when: 'Việc bắt đầu từ quá khứ và KÉO DÀI TỚI HIỆN TẠI, hoặc trải nghiệm / kết quả ảnh hưởng tới bây giờ (không nêu mốc cụ thể).',
+      formula: 'have / has + V3 (P2)',
+      signals: ['since + mốc', 'for + khoảng', 'already', 'yet', 'recently', 'ever / never'],
+      ex: 'I have worked as a designer since 2022, and I have already visited Da Nang twice.',
+      exvi: 'Mình đã làm thiết kế từ năm 2022 và đã đi Đà Nẵng hai lần rồi.',
+      trap: 'Dùng Hiện tại đơn với since/for (❌ I live here since 2022 → ✅ I have lived here since 2022) hoặc nhầm since (+ mốc: since 2022) với for (+ khoảng: for 3 years).'
+    },
+    {
+      id: 'future',
+      name: '6. Tương lai (Will vs Be going to)',
+      color: '#88d4ff',
+      when: 'Will: quyết định ngay lúc nói, lời hứa, dự đoán. Be going to: kế hoạch ĐÃ ĐỊNH SẴN từ trước.',
+      formula: 'will + V0  ·  am / is / are + going to + V0',
+      signals: ['tomorrow', 'next week', 'soon', 'in the future', 'I think'],
+      ex: 'I am going to visit Tokyo next month, and I will send you some photos.',
+      exvi: 'Tháng sau mình dự định đi Tokyo, và mình sẽ gửi bạn vài tấm ảnh nhé.',
+      trap: 'Quên to be trước going to (❌ I going to travel → ✅ I am going to travel) hoặc đặt will ngay sau If (❌ If it will rain → ✅ If it rains).'
+    }
+  ];
+
+  const TENSE_DRILLS = [
+    // Nhóm 1: Xoay trục thời gian trên CÙNG 1 động từ ("design" & "send") để tạo phản xạ tức thì
+    {
+      id: 'td1', mode: 'Xoay trục thời gian · design', signal: 'every week', verb: 'design',
+      s: 'Minh ______ social media posters for a coffee brand every week.',
+      full: 'Minh designs social media posters for a coffee brand every week.',
+      opts: ['design', 'designs', 'designed', 'has designed'], a: 1,
+      why: 'Từ khoá "every week" → Hiện tại đơn (thói quen). Chủ ngữ ngôi thứ 3 số ít "Minh" nên động từ phải thêm -s → "designs".'
+    },
+    {
+      id: 'td2', mode: 'Xoay trục thời gian · design', signal: 'right now', verb: 'design',
+      s: 'Please call back later — Minh ______ a poster right now.',
+      full: 'Please call back later — Minh is designing a poster right now.',
+      opts: ['designs', 'designed', 'is designing', 'designing'], a: 2,
+      why: 'Từ khoá "right now" → Hiện tại tiếp diễn (đang xảy ra ngay lúc nói) → phải có to be + V-ing: "is designing".'
+    },
+    {
+      id: 'td3', mode: 'Xoay trục thời gian · design', signal: 'yesterday', verb: 'design',
+      s: 'Minh ______ two visual concepts for the summer campaign yesterday.',
+      full: 'Minh designed two visual concepts for the summer campaign yesterday.',
+      opts: ['designs', 'designed', 'has designed', 'was design'], a: 1,
+      why: 'Có mốc quá khứ rõ ràng "yesterday" → Quá khứ đơn (đã xong hẳn) → "designed". Không dùng Hiện tại hoàn thành với "yesterday"!'
+    },
+    {
+      id: 'td4', mode: 'Xoay trục thời gian · design', signal: 'since 2022', verb: 'design',
+      s: 'Minh ______ advertising banners for local brands since 2022.',
+      full: 'Minh has designed advertising banners for local brands since 2022.',
+      opts: ['designed', 'designs', 'has designed', 'is designing'], a: 2,
+      why: 'Từ khoá "since 2022" (kéo dài từ quá khứ tới hiện tại) → Hiện tại hoàn thành: "has designed".'
+    },
+    {
+      id: 'td5', mode: 'Xoay trục thời gian · send', signal: 'already', verb: 'send',
+      s: 'Good news! I ______ the revised files to the client already.',
+      full: 'Good news! I have sent the revised files to the client already.',
+      opts: ['send', 'have sent', 'was sending', 'am send'], a: 1,
+      why: 'Từ khoá "already" nhấn mạnh kết quả tới hiện tại → Hiện tại hoàn thành: have + V3 ("have sent", bất quy tắc: send → sent → sent).'
+    },
+    {
+      id: 'td6', mode: 'Xoay trục thời gian · send', signal: 'tomorrow morning', verb: 'send',
+      s: 'I am tied up tonight, so I ______ you the draft tomorrow morning.',
+      full: 'I am tied up tonight, so I will send you the draft tomorrow morning.',
+      opts: ['send', 'sent', 'will send', 'have sent'], a: 2,
+      why: 'Lời hứa / mốc tương lai "tomorrow morning" → Tương lai đơn: "will send" (sau will luôn là động từ nguyên mẫu).'
+    },
+
+    // Nhóm 2: Bắt từ khoá thời gian trong Đời sống & Du lịch
+    {
+      id: 'td7', mode: 'Bắt từ khoá · Du lịch', signal: 'last summer', verb: 'go',
+      s: 'My friends and I ______ to Da Lat on a budget last summer.',
+      full: 'My friends and I went to Da Lat on a budget last summer.',
+      opts: ['go', 'went', 'have gone', 'were go'], a: 1,
+      why: 'Mốc quá khứ rõ "last summer" → Quá khứ đơn của "go" là "went" (bất quy tắc: go → went → gone).'
+    },
+    {
+      id: 'td8', mode: 'Bắt từ khoá · Phá bẫy didn’t', signal: 'last night', verb: 'go',
+      s: 'I was exhausted last night, so I ______ out with my friends.',
+      full: 'I was exhausted last night, so I did not go out with my friends.',
+      opts: ['did not went', 'did not go', 'was not go', 'not went'], a: 1,
+      why: 'Bẫy kinh điển! Sau "did not / didn’t" động từ PHẢI trở về nguyên mẫu → "did not go" (KHÔNG nói "didn’t went").'
+    },
+    {
+      id: 'td9', mode: 'Bắt từ khoá · Quá khứ xen vào', signal: 'when it started', verb: 'walk',
+      s: 'We ______ around the old town when it suddenly started to rain.',
+      full: 'We were walking around the old town when it suddenly started to rain.',
+      opts: ['walked', 'were walking', 'are walking', 'have walked'], a: 1,
+      why: 'Hành động dài đang diễn ra trong quá khứ (đang đi dạo) bị hành động ngắn "started to rain" cắt ngang → Quá khứ tiếp diễn: "were walking".'
+    },
+    {
+      id: 'td10', mode: 'Bắt từ khoá · Hiện tại hoàn thành', signal: 'for three years', verb: 'live',
+      s: 'She ______ near the beach for three years, and she still loves it.',
+      full: 'She has lived near the beach for three years, and she still loves it.',
+      opts: ['lives', 'lived', 'has lived', 'is living'], a: 2,
+      why: '"For three years" + "still loves it" (bắt đầu trong quá khứ và vẫn tiếp diễn tới nay) → Hiện tại hoàn thành: "has lived".'
+    },
+    {
+      id: 'td11', mode: 'Bắt từ khoá · Hiện tại hoàn thành', signal: 'yet', verb: 'book',
+      s: 'Have you ______ our hotel accommodation for the trip yet?',
+      full: 'Have you booked our hotel accommodation for the trip yet?',
+      opts: ['book', 'booked', 'booking', 'books'], a: 1,
+      why: 'Câu hỏi với "Have you ... yet?" dùng Hiện tại hoàn thành: Have + S + V3 ("booked").'
+    },
+    {
+      id: 'td12', mode: 'Bắt từ khoá · Tương lai kế hoạch', signal: 'next weekend', verb: 'visit',
+      s: 'We already bought the tickets — we ______ Hoi An next weekend.',
+      full: 'We already bought the tickets — we are going to visit Hoi An next weekend.',
+      opts: ['going to visit', 'are going to visit', 'visited', 'have visited'], a: 1,
+      why: 'Kế hoạch đã đặt sẵn vé → "be going to + V0". Đừng bao giờ quên động từ to be: "are going to visit"!'
+    },
+
+    // Nhóm 3: Phá bẫy chia thì trong IELTS & Công việc
+    {
+      id: 'td13', mode: 'Phá bẫy · Điều kiện loại 1', signal: 'If ... tomorrow', verb: 'rain',
+      s: 'If it ______ tomorrow, we will move the photo shoot indoors.',
+      full: 'If it rains tomorrow, we will move the photo shoot indoors.',
+      opts: ['will rain', 'rains', 'rained', 'is rain'], a: 1,
+      why: 'Bẫy siêu hay gặp! Trong mệnh đề "If" điều kiện loại 1 luôn chia Hiện tại đơn ("rains"), KHÔNG đặt "will" ngay sau "if".'
+    },
+    {
+      id: 'td14', mode: 'Phá bẫy · IELTS Task 1 số liệu', signal: 'in March', verb: 'rise',
+      s: 'According to the chart, video views ______ sharply in March.',
+      full: 'According to the chart, video views rose sharply in March.',
+      opts: ['rise', 'rose', 'were rose', 'have rise'], a: 1,
+      why: 'Biểu đồ mốc quá khứ "in March" → Quá khứ đơn của "rise" là "rose" (chủ động, KHÔNG thêm "were" trước "rose").'
+    },
+    {
+      id: 'td15', mode: 'Phá bẫy · Hiện tại đơn phủ định', signal: 'usually', verb: 'have',
+      s: 'This small studio ______ usually have meetings on Friday afternoons.',
+      full: 'This small studio does not usually have meetings on Friday afternoons.',
+      opts: ['don’t', 'does not', 'isn’t', 'didn’t'], a: 1,
+      why: 'Chủ ngữ số ít "This small studio" + "usually" (hiện tại đơn) + động từ thường "have" → dùng trợ động từ "does not".'
+    },
+    {
+      id: 'td16', mode: 'Phá bẫy · Trải nghiệm với Ever', signal: 'ever', verb: 'try',
+      s: 'Have you ever ______ that local specialty near the night market?',
+      full: 'Have you ever tried that local specialty near the night market?',
+      opts: ['try', 'tried', 'trying', 'did try'], a: 1,
+      why: 'Hỏi về trải nghiệm trong đời ("Have you ever...?") → Hiện tại hoàn thành: Have + S + ever + V3 ("tried").'
+    },
+    {
+      id: 'td17', mode: 'Phá bẫy · Quá khứ song song', signal: 'while', verb: 'prepare',
+      s: 'While I ______ the presentation, my laptop suddenly ran out of battery.',
+      full: 'While I was preparing the presentation, my laptop suddenly ran out of battery.',
+      opts: ['prepared', 'was preparing', 'am preparing', 'have prepared'], a: 1,
+      why: 'Sau "While" diễn tả hành động đang diễn ra trong quá khứ (bị hết pin cắt ngang) → Quá khứ tiếp diễn: "was preparing".'
+    },
+    {
+      id: 'td18', mode: 'Phá bẫy · Động từ bất quy tắc', signal: 'two days ago', verb: 'make',
+      s: 'Our team ______ a final decision on the colour palette two days ago.',
+      full: 'Our team made a final decision on the colour palette two days ago.',
+      opts: ['make', 'maked', 'made', 'has made'], a: 2,
+      why: 'Có "two days ago" → Quá khứ đơn. "Make" là động từ bất quy tắc: make → made → made (KHÔNG có "maked"!).'
+    },
+    {
+      id: 'td19', mode: 'Phá bẫy · Động từ trạng thái', signal: 'right now', verb: 'need',
+      s: 'I ______ a quiet place to focus on this brief right now.',
+      full: 'I need a quiet place to focus on this brief right now.',
+      opts: ['am needing', 'need', 'needed', 'have need'], a: 1,
+      why: 'Dù có "right now", nhưng "need / want / know / like" là động từ trạng thái (stative verbs) → chia Hiện tại đơn "need", không dùng "am needing".'
+    },
+    {
+      id: 'td20', mode: 'Phá bẫy · Hiện tại hoàn thành gần đây', signal: 'recently', verb: 'improve',
+      s: 'My English pronunciation ______ a lot recently because I practise every day.',
+      full: 'My English pronunciation has improved a lot recently because I practise every day.',
+      opts: ['improves', 'improved', 'has improved', 'is improve'], a: 2,
+      why: 'Từ khoá "recently" (gần đây, kết quả rõ ở hiện tại) + chủ ngữ số ít "My English pronunciation" → Hiện tại hoàn thành: "has improved".'
+    }
+  ];
+
+  const IRREGULAR_CORE = [
+    ['go', 'went', 'gone', 'đi', 'We went to Da Lat last summer.'],
+    ['make', 'made', 'made', 'làm, tạo ra', 'We made a quick decision yesterday.'],
+    ['send', 'sent', 'sent', 'gửi đi', 'I have already sent the final file.'],
+    ['write', 'wrote', 'written', 'viết', 'She wrote a clear project brief.'],
+    ['see', 'saw', 'seen', 'nhìn thấy', 'Have you seen the new poster yet?'],
+    ['take', 'took', 'taken', 'lấy, chụp, mất (thời gian)', 'It took two hours to finish the layout.'],
+    ['give', 'gave', 'given', 'đưa, cho', 'The client gave us helpful feedback.'],
+    ['get', 'got', 'got / gotten', 'nhận được, trở nên', 'Our post got double the views last week.'],
+    ['have', 'had', 'had', 'có', 'We had a quick meeting at nine.'],
+    ['do', 'did', 'done', 'làm', 'I have done three lessons today.'],
+    ['say', 'said', 'said', 'nói', 'He said the colours looked fresh.'],
+    ['speak', 'spoke', 'spoken', 'nói (ngôn ngữ)', 'She spoke very clearly in the interview.'],
+    ['tell', 'told', 'told', 'kể, bảo', 'They told me about the deadline change.'],
+    ['know', 'knew', 'known', 'biết', 'I have known my best friend since college.'],
+    ['think', 'thought', 'thought', 'nghĩ', 'I thought the trip was worth visiting.'],
+    ['buy', 'bought', 'bought', 'mua', 'We bought train tickets last night.'],
+    ['come', 'came', 'come', 'đến', 'He came to the studio early.'],
+    ['find', 'found', 'found', 'tìm thấy', 'I found a quiet café near the hotel.'],
+    ['meet', 'met', 'met', 'gặp gỡ, kịp (hạn)', 'Our team met the deadline on Friday.'],
+    ['leave', 'left', 'left', 'rời đi, để lại', 'I left my luggage at the front desk.'],
+    ['choose', 'chose', 'chosen', 'chọn', 'They chose the brighter colour palette.'],
+    ['rise', 'rose', 'risen', 'tăng lên (IELTS)', 'Online orders rose sharply in March.'],
+    ['fall', 'fell', 'fallen', 'giảm xuống (IELTS)', 'Sales fell slightly in April.'],
+    ['run', 'ran', 'run', 'chạy, hết sạch (pin)', 'My phone ran out of battery on the bus.']
+  ];
+
   window.PERSONAL = {
     TRACKS,
     WEAKS,
@@ -758,6 +1016,9 @@
     PERSONAL_CARDS,
     REFLEX_BANK,
     B1_UPGRADES,
+    TENSE_GUIDE,
+    TENSE_DRILLS,
+    IRREGULAR_CORE,
     ensurePers,
     computeReadiness,
     buildDailyPlan,
