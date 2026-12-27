@@ -44,6 +44,12 @@
     { id: 'ielts_55', label: 'IELTS 5.5+ Tăng tốc', desc: 'Đẩy mạnh từ nối, viết câu phức & đọc học thuật' }
   ];
 
+  const VOICE_GENDERS = [
+    { id: 'female', label: '👩 Giọng nữ hay' },
+    { id: 'male', label: '👨 Giọng nam' },
+    { id: 'auto', label: '✨ Tự động' }
+  ];
+
   const todayISO = () => {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -60,6 +66,8 @@
     if (!p.targetGoal) p.targetGoal = 'b1_ielts';
     if (!p.accent) p.accent = 'en-GB';
     if (!p.speechRate) p.speechRate = 0.95;
+    if (!p.voiceGender) p.voiceGender = 'female';
+    if (typeof p.voiceName !== 'string') p.voiceName = '';
     if (!p.startDate) p.startDate = todayISO();
     p.stats ??= { reflexDone: 0, ctxDone: 0, b1Done: 0, trapsFixed: 0 };
     return p;
@@ -679,12 +687,73 @@
     return [...sh(pref), ...sh(rest)].slice(0, count);
   };
 
+  // ---- 8. Bộ chọn giọng đọc nữ tự nhiên, phát âm hay nhất trên iOS / Android / Desktop
+  const NOVELTY_RE = /\b(bahh|bells|boing|bubbles|cellos|good news|bad news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|fred|junior|ralph|kathy|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|espeak)\b/i;
+  const TOP_FEMALE_RE = /\b(serena|ava|zoe|samantha|martha|kate|karen|matilda|aria|jenny|sonia|libby|natasha|moira|allison|stephanie|google uk english female|google us english)\b/i;
+  const FEMALE_RE = /\b(serena|martha|kate|stephanie|samantha|ava|zoe|allison|nicky|karen|matilda|moira|tessa|fiona|victoria|susan|veena|aria|jenny|sonia|libby|natasha|maisie|clara|emma|amy|joanna|salli|kimberly|kendra|ivy|michelle|ana|zira|hazel|heera|female|woman|siri.*(female|voice 1|voice 4))\b/i;
+  const MALE_RE = /\b(daniel|arthur|oliver|malcolm|aaron|alex|bruce|gordon|lee|rishi|george|ryan|guy|thomas|james|david|mark|richard|christopher|eric|roger|steffan|william|brian|matthew|joey|justin|male|man|siri.*(male|voice 2|voice 3))\b/i;
+  const HQ_RE = /\b(premium|enhanced|natural|neural|wavenet|siri|online)\b/i;
+
+  const normLang = l => String(l || '').replace(/_/g, '-').toLowerCase();
+
+  const scoreVoice = (v, accent = 'en-GB', gender = 'female') => {
+    const name = String(v.name || '');
+    const lang = normLang(v.lang);
+    const want = normLang(accent);
+    if (!lang.startsWith('en')) return -999;
+    if (NOVELTY_RE.test(name)) return -200;
+
+    let s = lang.startsWith(want) ? 60 : 20;
+    if (/\bpremium\b/i.test(name)) s += 55;
+    else if (/\b(neural|natural|wavenet)\b/i.test(name)) s += 52;
+    else if (/\benhanced\b/i.test(name)) s += 46;
+    else if (/\bsiri\b/i.test(name)) s += 40;
+    else if (/google uk english female|google us english/i.test(name)) s += 40;
+
+    if (/\bcompact\b/i.test(name)) s -= 8;
+    if (v.localService === false && /google|microsoft/i.test(name)) s += 12;
+
+    const isF = FEMALE_RE.test(name) && !/\bmale\b/i.test(name.replace(/female/gi, ''));
+    const isM = !isF && MALE_RE.test(name);
+
+    if (gender === 'female') {
+      if (isF) s += 50;
+      else if (isM) s -= 95;
+      if (TOP_FEMALE_RE.test(name)) s += 32;
+    } else if (gender === 'male') {
+      if (isM) s += 50;
+      else if (isF) s -= 95;
+    } else {
+      if (TOP_FEMALE_RE.test(name)) s += 16;
+    }
+    return s;
+  };
+
+  const rankVoices = (allVoices, accent = 'en-GB', gender = 'female') => {
+    const en = (allVoices || []).filter(v => normLang(v.lang).startsWith('en') && !NOVELTY_RE.test(v.name || ''));
+    return en
+      .map(v => ({ v, s: scoreVoice(v, accent, gender) }))
+      .sort((a, b) => b.s - a.s || a.v.name.localeCompare(b.v.name))
+      .map(x => x.v);
+  };
+
+  const pickBestVoices = (allVoices, pers) => {
+    const p = pers || { accent: 'en-GB', voiceGender: 'female', voiceName: '' };
+    const ranked = rankVoices(allVoices, p.accent || 'en-GB', p.voiceGender || 'female');
+    let primary = p.voiceName ? ranked.find(v => v.name === p.voiceName) : null;
+    if (!primary) primary = ranked[0] || null;
+    const secondary = ranked.find(v => v !== primary) || primary;
+    const isHQ = primary ? (HQ_RE.test(primary.name) || TOP_FEMALE_RE.test(primary.name)) : false;
+    return { primary, secondary, list: ranked.slice(0, 14), isHQ };
+  };
+
   window.PERSONAL = {
     TRACKS,
     WEAKS,
     ACCENTS,
     RATES,
     GOALS,
+    VOICE_GENDERS,
     PERSONAL_CARDS,
     REFLEX_BANK,
     B1_UPGRADES,
@@ -693,6 +762,8 @@
     buildDailyPlan,
     buildCtxSession,
     buildPersonaPrompt,
-    pickByTracks
+    pickByTracks,
+    rankVoices,
+    pickBestVoices
   };
 })();
